@@ -317,6 +317,42 @@ app.get('/api/sync-inventory', async (req, res) => {
   }
 });
 
+// TASK G - PATCH adjust product stock
+app.patch('/api/products/:id/stock', async (req, res) => {
+  const { id } = req.params;
+  const { adjustment } = req.body;
+
+  if (!Number.isInteger(adjustment)) {
+    return res.status(400).json({
+      error: 'Adjustment must be an integer',
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `UPDATE inventory
+       SET quantity = quantity + $1
+       WHERE product_id = $2
+       AND quantity + $1 >= 0
+       RETURNING quantity`,
+      [adjustment, id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(400).json({
+        error: 'Product not found or insufficient stock',
+      });
+    }
+
+    res.json({
+      success: true,
+      quantity: result.rows[0].quantity,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Start server
 const PORT = process.env.PORT || 3001;
 
