@@ -1,4 +1,3 @@
-
 require('dotenv').config();
 
 const express = require('express');
@@ -77,6 +76,33 @@ app.get('/api/categories', async (req, res) => {
     );
 
     res.json(result.rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// TASK F - POST create new category
+app.post('/api/categories', async (req, res) => {
+  const { name } = req.body;
+
+  if (typeof name !== 'string' || !name.trim()) {
+    return res.status(400).json({
+      error: 'Category name is required',
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO categories (name)
+       VALUES ($1)
+       RETURNING id, name`,
+      [name.trim()]
+    );
+
+    res.status(201).json({
+      success: true,
+      category: result.rows[0],
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
