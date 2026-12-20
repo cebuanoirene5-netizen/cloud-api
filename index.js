@@ -353,6 +353,62 @@ app.patch('/api/products/:id/stock', async (req, res) => {
   }
 });
 
+// TASK H - DELETE product
+app.delete('/api/products/:id', async (req, res) => {
+  const { id } = req.params;
+
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const orderCheck = await client.query(
+      `SELECT id FROM order_items
+       WHERE product_id = $1
+       LIMIT 1`,
+      [id]
+    );
+
+    if (orderCheck.rowCount > 0) {
+      await client.query('ROLLBACK');
+
+      return res.status(400).json({
+        error: 'Cannot delete product with existing orders',
+      });
+    }
+
+    await client.query(
+      'DELETE FROM inventory WHERE product_id = $1',
+      [id]
+    );
+
+    const result = await client.query(
+      'DELETE FROM products WHERE id = $1 RETURNING id',
+      [id]
+    );
+
+    if (result.rowCount === 0) {
+      await client.query('ROLLBACK');
+
+      return res.status(404).json({
+        error: 'Product not found',
+      });
+    }
+
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      message: 'Product deleted successfully',
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
 // Start server
 const PORT = process.env.PORT || 3001;
 
